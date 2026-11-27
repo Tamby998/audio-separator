@@ -44,6 +44,29 @@ pub const INSTRUMENTAL: Fiche = Fiche {
     piste_restante: "voix",
 };
 
+/// Deuxieme modele de l'ensemble. Celui-ci predit la voix, l'autre le playback :
+/// la moyenne de leurs deux estimations du playback enleve mieux la voix qu'un
+/// seul modele. Parametres releves dans la table officielle d'UVR, a l'empreinte
+/// MD5 de ses 10 240 000 derniers octets (77d07b2667ddf05b9e3175941b4454a0),
+/// qui est la facon dont UVR identifie ses modeles.
+pub const VOCALE: Fiche = Fiche {
+    source: Telechargement {
+        nom: "UVR-MDX-NET Voc FT",
+        fichier: "UVR-MDX-NET-Voc_FT.onnx",
+        octets: 66_762_490,
+        sources: &[
+            "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR-MDX-NET-Voc_FT.onnx",
+        ],
+    },
+    n_fft: 7680,
+    hop: 1024,
+    dim_f: 3072,
+    dim_t: 256,
+    compensation: 1.021,
+    piste_predite: "voix",
+    piste_restante: "playback",
+};
+
 /// Modele de transcription. La version quantifiee q5_0 pese 574 Mo au lieu de
 /// 1,6 Go pour une qualite tres proche : c'est celle qui tient sur un portable.
 pub const PAROLES: Telechargement = Telechargement {

@@ -9,6 +9,7 @@ un autre instrument. Tout tourne en local, sans internet et sans abonnement.
 - [x] Banc d'essai en ligne de commande (Demucs + Whisper + Basic Pitch)
 - [x] Application de bureau en Rust : fenetre, depot de fichier, separation voix/playback
 - [x] Paroles dans l'application (whisper-rs) : `paroles.txt` et `paroles.srt`
+- [x] Separation plus propre : blocs qui se recouvrent, et une option *Qualite soignee*
 - [ ] Export MIDI dans l'application
 - [ ] Les 4 pistes separees (batterie, basse) dans l'application
 
@@ -37,15 +38,41 @@ Les pistes sortent en MP3 256 kbps : 3,6 Mo par minute et demie de musique au
 lieu de 20 Mo en WAV, pour une difference inaudible sur une sono. `--wav` donne
 la version sans perte quand il faut retoucher dans GarageBand.
 
-Deux modeles sont telecharges au premier usage, puis gardes pour toujours dans
+Les modeles sont telecharges au premier usage, puis gardes pour toujours dans
 `~/Library/Application Support/hira-masina/modeles/` : 64 Mo pour la separation,
-574 Mo pour les paroles. Ensuite, plus besoin d'internet.
+574 Mo pour les paroles, et 64 Mo de plus pour le second avis de la qualite
+soignee, uniquement si vous cochez la case. Ensuite, plus besoin d'internet.
 
 Egalement utilisable dans le terminal :
 
 ```bash
-./target/release/hira-masina ma-chanson.mp3 [dossier-de-sortie] [--sans-paroles] [--wav]
+./target/release/hira-masina ma-chanson.mp3 [dossier-de-sortie] [--sans-paroles] [--wav] [--soigne]
 ```
+
+### La qualite de la separation
+
+Le reseau travaille par fenetres d'environ six secondes. Elles se recouvrent
+d'un quart, avec un fondu croise : sans ce recouvrement, les bords de chaque
+fenetre, qui sont les parties les plus faibles du resultat, se retrouvaient
+colles bout a bout et la jointure s'entendait.
+
+La case *Qualite soignee* ajoute deux choses de plus, pour environ quatre fois
+le temps de calcul :
+
+- chaque bloc passe deux fois dans le reseau, une fois tel quel et une fois
+  tous signes inverses, et on garde la moyenne. Ce que le reseau separe
+  vraiment change de signe avec l'entree ; le bruit qu'il invente, non ;
+- un deuxieme modele, qui predit la voix au lieu du playback, donne un second
+  avis, et on garde la moyenne des deux estimations.
+
+Mesure sur 113 s de parole : la voix qui bave dans le playback passe de
+-61,5 dB a -64,8 dB, et la rupture de pente aux jointures de x1,29 a x0,93.
+Sur un fichier purement instrumental, ce qui bave dans la piste de voix passe
+de -60,3 dB a -67,2 dB. Dans tous les cas la somme des deux pistes redonne
+l'original a -93 dB, le plancher du 16 bits.
+
+Ces deux fichiers d'essai sont synthetiques : ils ne disent rien de la qualite
+sur du vrai chant. Seule une chanson de l'eglise peut le dire.
 
 Rien de tout cela n'exige Python : la separation tourne par ONNX Runtime (modele
 UVR-MDX-NET) et les paroles par whisper.cpp (modele large-v3-turbo quantifie),

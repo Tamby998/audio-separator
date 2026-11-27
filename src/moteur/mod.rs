@@ -1,6 +1,6 @@
 // Enchainement complet : modele -> lecture -> separation -> paroles -> fichiers.
 pub mod modele;
-mod onnx;
+pub mod onnx;
 mod paroles;
 mod separation;
 mod stft;
@@ -93,7 +93,7 @@ pub fn executer(
         entree.duree_secondes(),
         if demande.soigne { ", qualite soignee" } else { "" }
     )));
-    let (playback, voix) = separation::separer(
+    let (mut playback, mut voix) = separation::separer(
         &entree,
         fiche,
         &mut reseau,
@@ -105,6 +105,60 @@ pub fn executer(
         return Ok(Vec::new());
     }
     drop(reseau);
+
+    // 3bis. En qualite soignee, un deuxieme modele donne une seconde estimation
+    // du playback, et on garde la moyenne des deux.
+    if demande.soigne {
+        let second = &modele::VOCALE;
+        if !modele::est_installe(&second.source) {
+            rapport(Progression::Etape(format!(
+                "Telechargement du modele {} (64 Mo, une seule fois)",
+                second.source.nom
+            )));
+        } else {
+            rapport(Progression::Etape("Chargement du deuxieme modele".into()));
+        }
+        rapport(Progression::Avancement(0.0));
+        let chemin_second = modele::installer(&second.source, &|fraction| {
+            rapport(Progression::Avancement(fraction));
+        })?;
+        if interrompu.load(Ordering::Relaxed) {
+            return Ok(Vec::new());
+        }
+        let mut reseau_second = onnx::Modele::charger(&chemin_second)?;
+
+        rapport(Progression::Etape(
+            "Deuxieme avis sur la separation".into(),
+        ));
+        rapport(Progression::Avancement(0.0));
+        // Ce modele predit la voix : c'est donc sa piste restante qui est le playback.
+        let (_, playback_second) = separation::separer(
+            &entree,
+            second,
+            &mut reseau_second,
+            demande.soigne,
+            &|fraction| rapport(Progression::Avancement(fraction)),
+            &|| interrompu.load(Ordering::Relaxed),
+        )?;
+        if interrompu.load(Ordering::Relaxed) {
+            return Ok(Vec::new());
+        }
+        drop(reseau_second);
+
+        for c in 0..playback.canaux.len() {
+            for i in 0..playback.canaux[c].len() {
+                let autre = playback_second
+                    .canaux
+                    .get(c)
+                    .and_then(|canal| canal.get(i))
+                    .copied()
+                    .unwrap_or(playback.canaux[c][i]);
+                let moyenne = (0.5 * (playback.canaux[c][i] + autre)).clamp(-1.0, 1.0);
+                playback.canaux[c][i] = moyenne;
+                voix.canaux[c][i] = (entree.canaux[c][i] - moyenne).clamp(-1.0, 1.0);
+            }
+        }
+    }
 
     // 4. Ecriture des pistes, au taux du fichier d'origine.
     rapport(Progression::Etape("Ecriture des pistes".into()));
