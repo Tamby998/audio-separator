@@ -8,6 +8,7 @@ const EXTENSIONS: &[&str] = &["mp3", "wav", "m4a", "aac", "flac", "ogg", "aiff",
 pub struct App {
     fichier: Option<PathBuf>,
     dossier_sortie: PathBuf,
+    paroles: bool,
     tache: Option<Tache>,
     etape: String,
     avancement: f32,
@@ -22,6 +23,7 @@ impl App {
         Self {
             fichier: None,
             dossier_sortie: dossier_sortie_defaut(),
+            paroles: true,
             tache: None,
             etape: String::new(),
             avancement: 0.0,
@@ -42,7 +44,11 @@ impl App {
         self.etape = "Preparation".into();
         let contexte = ctx.clone();
         self.tache = Some(Tache::lancer(
-            Demande { entree, dossier_sortie: self.dossier_sortie.clone() },
+            Demande {
+                entree,
+                dossier_sortie: self.dossier_sortie.clone(),
+                paroles: self.paroles,
+            },
             move || contexte.request_repaint(),
         ));
     }
@@ -98,7 +104,7 @@ impl eframe::App for App {
             ui.add_space(6.0);
             ui.heading("hira-masina");
             ui.label(
-                egui::RichText::new("Separe la voix et le playback d'une chanson. Tout se passe sur cet ordinateur.")
+                egui::RichText::new("Separe la voix et le playback d'une chanson, et en ecrit les paroles. Tout se passe sur cet ordinateur.")
                     .weak(),
             );
             ui.add_space(14.0);
@@ -144,6 +150,20 @@ impl eframe::App for App {
 
             ui.add_space(14.0);
 
+            // Options
+            ui.add_enabled_ui(!self.en_cours(), |ui| {
+                ui.checkbox(&mut self.paroles, "Ecrire aussi les paroles (paroles.txt et .srt)");
+            });
+            ui.label(
+                egui::RichText::new(
+                    "La premiere transcription telecharge un modele de 574 Mo.",
+                )
+                .weak()
+                .small(),
+            );
+
+            ui.add_space(10.0);
+
             // Action
             ui.horizontal(|ui| {
                 let pret = self.fichier.is_some() && !self.en_cours();
@@ -187,7 +207,7 @@ impl eframe::App for App {
             // Resultats
             if !self.resultats.is_empty() {
                 ui.add_space(14.0);
-                ui.label(egui::RichText::new("Pistes produites").strong());
+                ui.label(egui::RichText::new("Fichiers produits").strong());
                 ui.add_space(4.0);
                 for chemin in self.resultats.clone() {
                     ui.horizontal(|ui| {

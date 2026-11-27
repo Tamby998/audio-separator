@@ -2,6 +2,7 @@
 //
 //   hira-masina                      ouvre la fenetre
 //   hira-masina chanson.mp3 [sortie] fait le travail dans le terminal
+//   --sans-paroles                   separe les pistes sans transcrire
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
@@ -13,10 +14,16 @@ mod taches;
 use std::path::PathBuf;
 
 fn main() {
-    let arguments: Vec<PathBuf> = std::env::args().skip(1).map(PathBuf::from).collect();
+    let bruts: Vec<String> = std::env::args().skip(1).collect();
+    let paroles = !bruts.iter().any(|a| a == "--sans-paroles");
+    let arguments: Vec<PathBuf> = bruts
+        .iter()
+        .filter(|a| !a.starts_with("--"))
+        .map(PathBuf::from)
+        .collect();
 
     let resultat = if let Some(entree) = arguments.first() {
-        console::executer(entree, arguments.get(1))
+        console::executer(entree, arguments.get(1), paroles)
     } else {
         fenetre().map_err(|e| anyhow::anyhow!("{e}"))
     };

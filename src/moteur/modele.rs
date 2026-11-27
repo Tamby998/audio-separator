@@ -3,11 +3,16 @@ use anyhow::{anyhow, Context, Result};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
-pub struct Fiche {
+/// Un fichier de modele a recuperer une seule fois, puis garde sur le disque.
+pub struct Telechargement {
     pub nom: &'static str,
     pub fichier: &'static str,
     pub octets: u64,
     pub sources: &'static [&'static str],
+}
+
+pub struct Fiche {
+    pub source: Telechargement,
     /// Parametres MDX-Net propres a ce modele.
     pub n_fft: usize,
     pub hop: usize,
@@ -21,13 +26,15 @@ pub struct Fiche {
 
 /// Modele par defaut : predit l'instrumental, la voix vient par soustraction.
 pub const INSTRUMENTAL: Fiche = Fiche {
-    nom: "UVR-MDX-NET Inst HQ 3",
-    fichier: "UVR-MDX-NET-Inst_HQ_3.onnx",
-    octets: 66_759_214,
-    sources: &[
-        "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR-MDX-NET-Inst_HQ_3.onnx",
-        "https://huggingface.co/seanghay/uvr_models/resolve/main/UVR-MDX-NET-Inst_HQ_3.onnx",
-    ],
+    source: Telechargement {
+        nom: "UVR-MDX-NET Inst HQ 3",
+        fichier: "UVR-MDX-NET-Inst_HQ_3.onnx",
+        octets: 66_759_214,
+        sources: &[
+            "https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR-MDX-NET-Inst_HQ_3.onnx",
+            "https://huggingface.co/seanghay/uvr_models/resolve/main/UVR-MDX-NET-Inst_HQ_3.onnx",
+        ],
+    },
     n_fft: 6144,
     hop: 1024,
     dim_f: 3072,
@@ -35,6 +42,17 @@ pub const INSTRUMENTAL: Fiche = Fiche {
     compensation: 1.022,
     piste_predite: "playback",
     piste_restante: "voix",
+};
+
+/// Modele de transcription. La version quantifiee q5_0 pese 574 Mo au lieu de
+/// 1,6 Go pour une qualite tres proche : c'est celle qui tient sur un portable.
+pub const PAROLES: Telechargement = Telechargement {
+    nom: "Whisper large-v3-turbo (q5_0)",
+    fichier: "ggml-large-v3-turbo-q5_0.bin",
+    octets: 574_041_195,
+    sources: &[
+        "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+    ],
 };
 
 pub fn dossier_modeles() -> PathBuf {
@@ -45,29 +63,29 @@ pub fn dossier_modeles() -> PathBuf {
     }
 }
 
-pub fn chemin(fiche: &Fiche) -> PathBuf {
-    dossier_modeles().join(fiche.fichier)
+pub fn chemin(source: &Telechargement) -> PathBuf {
+    dossier_modeles().join(source.fichier)
 }
 
-pub fn est_installe(fiche: &Fiche) -> bool {
-    let chemin = chemin(fiche);
+pub fn est_installe(source: &Telechargement) -> bool {
+    let chemin = chemin(source);
     std::fs::metadata(&chemin)
-        .map(|m| m.len() == fiche.octets)
+        .map(|m| m.len() == source.octets)
         .unwrap_or(false)
 }
 
 /// Telecharge le modele si besoin. `avancement` recoit une fraction entre 0 et 1.
-pub fn installer(fiche: &Fiche, avancement: &dyn Fn(f32)) -> Result<PathBuf> {
-    let destination = chemin(fiche);
-    if est_installe(fiche) {
+pub fn installer(source: &Telechargement, avancement: &dyn Fn(f32)) -> Result<PathBuf> {
+    let destination = chemin(source);
+    if est_installe(source) {
         return Ok(destination);
     }
     std::fs::create_dir_all(destination.parent().unwrap())
         .context("creation du dossier des modeles")?;
 
     let mut derniere_erreur = None;
-    for source in fiche.sources {
-        match telecharger(source, &destination, fiche.octets, avancement) {
+    for adresse in source.sources {
+        match telecharger(adresse, &destination, source.octets, avancement) {
             Ok(()) => return Ok(destination),
             Err(e) => derniere_erreur = Some(e),
         }

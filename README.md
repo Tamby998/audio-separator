@@ -8,7 +8,7 @@ un autre instrument. Tout tourne en local, sans internet et sans abonnement.
 
 - [x] Banc d'essai en ligne de commande (Demucs + Whisper + Basic Pitch)
 - [x] Application de bureau en Rust : fenetre, depot de fichier, separation voix/playback
-- [ ] Paroles dans l'application (whisper-rs)
+- [x] Paroles dans l'application (whisper-rs) : `paroles.txt` et `paroles.srt`
 - [ ] Export MIDI dans l'application
 - [ ] Les 4 pistes separees (batterie, basse) dans l'application
 
@@ -18,14 +18,35 @@ un autre instrument. Tout tourne en local, sans internet et sans abonnement.
 cargo run --release
 ```
 
-Glissez une chanson dans la fenetre, cliquez sur *Separer les pistes*. Au premier
-lancement l'application telecharge son modele (64 Mo) et le garde pour toujours ;
-ensuite elle n'a plus besoin d'internet. Les pistes arrivent dans
-`~/Music/hira-masina/<nom de la chanson>/`.
+Glissez une chanson dans la fenetre, cliquez sur *Separer les pistes*. Tout
+arrive dans `~/Music/hira-masina/<nom de la chanson>/` :
 
-Rien de tout cela n'exige Python : la separation tourne en Rust, par ONNX Runtime
-(modele UVR-MDX-NET). Les scripts ci-dessous restent le banc d'essai et la
-reference de qualite.
+| Fichier | Contenu |
+|---|---|
+| `playback.wav` | la chanson sans la voix |
+| `voix.wav` | la voix seule |
+| `paroles.txt` | les paroles, une ligne par phrase |
+| `paroles.srt` | les memes paroles horodatees, pour les projeter |
+
+Les paroles sont lues sur `voix.wav` et non sur le melange : c'est ce qui change
+tout quand la musique est forte. La langue est reconnue toute seule (francais,
+malgache, anglais...). Decochez *Ecrire aussi les paroles* pour aller dix fois
+plus vite quand seul le playback compte.
+
+Deux modeles sont telecharges au premier usage, puis gardes pour toujours dans
+`~/Library/Application Support/hira-masina/modeles/` : 64 Mo pour la separation,
+574 Mo pour les paroles. Ensuite, plus besoin d'internet.
+
+Egalement utilisable dans le terminal :
+
+```bash
+./target/release/hira-masina ma-chanson.mp3 [dossier-de-sortie] [--sans-paroles]
+```
+
+Rien de tout cela n'exige Python : la separation tourne par ONNX Runtime (modele
+UVR-MDX-NET) et les paroles par whisper.cpp (modele large-v3-turbo quantifie),
+les deux appeles depuis Rust. Les scripts ci-dessous restent le banc d'essai et
+la reference de qualite.
 
 ## Installation
 

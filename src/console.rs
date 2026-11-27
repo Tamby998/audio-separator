@@ -3,40 +3,46 @@ use crate::moteur::{self, Demande, Progression};
 use anyhow::Result;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-pub fn executer(entree: &Path, sortie: Option<&PathBuf>) -> Result<()> {
+pub fn executer(entree: &Path, sortie: Option<&PathBuf>, paroles: bool) -> Result<()> {
     let dossier_sortie = sortie
         .cloned()
         .unwrap_or_else(|| PathBuf::from("sorties"));
-    let demande = Demande { entree: entree.to_path_buf(), dossier_sortie };
+    let demande = Demande {
+        entree: entree.to_path_buf(),
+        dossier_sortie,
+        paroles,
+    };
 
     let depart = Instant::now();
-    // RefCell : le moteur attend un Fn, pas un FnMut.
-    let derniere_etape = std::cell::RefCell::new(String::new());
-    let dernier_pourcent = std::cell::Cell::new(u32::MAX);
-    let rapport = |message: Progression| match message {
+    // Mutex et atomique : le moteur partage ce rappel entre plusieurs fils.
+    let derniere_etape = Mutex::new(String::new());
+    let dernier_pourcent = AtomicU32::new(u32::MAX);
+    let rapport: moteur::Rapport = Arc::new(move |message: Progression| match message {
         Progression::Etape(texte) => {
-            if !derniere_etape.borrow().is_empty() {
+            let mut etape = derniere_etape.lock().unwrap();
+            if !etape.is_empty() {
                 println!();
             }
             print!("{texte}");
             let _ = std::io::stdout().flush();
-            *derniere_etape.borrow_mut() = texte;
-            dernier_pourcent.set(u32::MAX);
+            *etape = texte;
+            dernier_pourcent.store(u32::MAX, Ordering::Relaxed);
         }
         Progression::Avancement(fraction) => {
             let pourcent = (fraction * 100.0).round() as u32;
-            if pourcent != dernier_pourcent.get() {
-                dernier_pourcent.set(pourcent);
-                print!("\r{} : {pourcent:>3} %", derniere_etape.borrow());
+            if pourcent != dernier_pourcent.swap(pourcent, Ordering::Relaxed) {
+                print!("\r{} : {pourcent:>3} %", derniere_etape.lock().unwrap());
                 let _ = std::io::stdout().flush();
             }
         }
         Progression::Termine(_) | Progression::Erreur(_) => {}
-    };
+    });
 
-    let fichiers = moteur::executer(&demande, &rapport, &|| false)?;
+    let fichiers = moteur::executer(&demande, rapport, Arc::new(AtomicBool::new(false)))?;
 
     println!("\n\nTermine en {:.1} s.", depart.elapsed().as_secs_f32());
     for fichier in &fichiers {

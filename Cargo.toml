@@ -16,6 +16,7 @@ rfd = "0.18.0"
 rustfft = "6.4.1"
 symphonia = { version = "0.5.4", features = ["all"] }
 ureq = "3.5.2"
+whisper-rs = { version = "0.16", features = ["metal"] }
 
 [profile.release]
 opt-level = 3
