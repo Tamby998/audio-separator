@@ -3,6 +3,7 @@
 //   hira-masina                      ouvre la fenetre
 //   hira-masina chanson.mp3 [sortie] fait le travail dans le terminal
 //   --sans-paroles                   separe les pistes sans transcrire
+//   --wav                            sortie sans perte au lieu du MP3
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
@@ -16,6 +17,11 @@ use std::path::PathBuf;
 fn main() {
     let bruts: Vec<String> = std::env::args().skip(1).collect();
     let paroles = !bruts.iter().any(|a| a == "--sans-paroles");
+    let format = if bruts.iter().any(|a| a == "--wav") {
+        moteur::Format::Wav
+    } else {
+        moteur::Format::Mp3
+    };
     let arguments: Vec<PathBuf> = bruts
         .iter()
         .filter(|a| !a.starts_with("--"))
@@ -23,7 +29,7 @@ fn main() {
         .collect();
 
     let resultat = if let Some(entree) = arguments.first() {
-        console::executer(entree, arguments.get(1), paroles)
+        console::executer(entree, arguments.get(1), paroles, format)
     } else {
         fenetre().map_err(|e| anyhow::anyhow!("{e}"))
     };

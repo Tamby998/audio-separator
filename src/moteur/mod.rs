@@ -18,11 +18,30 @@ pub enum Progression {
     Erreur(String),
 }
 
+/// Format des pistes ecrites sur le disque.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    /// 256 kbps : six fois plus leger que le WAV, inaudible a l'oreille.
+    Mp3,
+    /// Sans perte, pour retoucher dans GarageBand ou pour verifier les calculs.
+    Wav,
+}
+
+impl Format {
+    fn extension(self) -> &'static str {
+        match self {
+            Format::Mp3 => "mp3",
+            Format::Wav => "wav",
+        }
+    }
+}
+
 pub struct Demande {
     pub entree: PathBuf,
     pub dossier_sortie: PathBuf,
     /// Transcrire la voix isolee en texte et en sous-titres.
     pub paroles: bool,
+    pub format: Format,
 }
 
 /// Rapport partage (Arc) parce que whisper.cpp exige une fermeture de duree de
@@ -104,8 +123,11 @@ pub fn executer(
         } else {
             piste.clone()
         };
-        let chemin = dossier.join(format!("{etiquette}.wav"));
-        audio::ecrire_wav(&chemin, &piste)?;
+        let chemin = dossier.join(format!("{etiquette}.{}", demande.format.extension()));
+        match demande.format {
+            Format::Mp3 => audio::ecrire_mp3(&chemin, &piste)?,
+            Format::Wav => audio::ecrire_wav(&chemin, &piste)?,
+        }
         produits.push(chemin);
     }
 

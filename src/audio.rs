@@ -142,6 +142,70 @@ pub fn ecrire_wav(chemin: &Path, audio: &Audio) -> Result<()> {
     Ok(())
 }
 
+/// Debit choisi pour les MP3 : a 256 kbps la perte est inaudible sur une sono,
+/// et le fichier fait six fois moins que le WAV equivalent.
+pub const DEBIT_MP3: mp3lame_encoder::Bitrate = mp3lame_encoder::Bitrate::Kbps256;
+
+pub fn ecrire_mp3(chemin: &Path, audio: &Audio) -> Result<()> {
+    use mp3lame_encoder::{Builder, DualPcm, FlushNoGap};
+
+    if let Some(parent) = chemin.parent() {
+        std::fs::create_dir_all(parent).ok();
+    }
+
+    let mut constructeur = Builder::new().ok_or_else(|| anyhow!("encodeur MP3 indisponible"))?;
+    let erreur = |e: mp3lame_encoder::BuildError| anyhow!("reglage de l'encodeur MP3 : {e:?}");
+    constructeur.set_num_channels(2).map_err(erreur)?;
+    constructeur.set_sample_rate(audio.taux).map_err(erreur)?;
+    constructeur.set_brate(DEBIT_MP3).map_err(erreur)?;
+    constructeur.set_mode(mp3lame_encoder::Mode::JointStereo).map_err(erreur)?;
+    // q=2 : la qualite d'encodage habituelle pour la musique, sans la lenteur de q=0.
+    constructeur
+        .set_quality(mp3lame_encoder::Quality::NearBest)
+        .map_err(erreur)?;
+    let mut encodeur = constructeur.build().map_err(erreur)?;
+
+    let longueur = audio.canaux.iter().map(|c| c.len()).max().unwrap_or(0);
+    let canal = |i: usize, n: usize| -> f32 {
+        audio
+            .canaux
+            .get(i)
+            .and_then(|c| c.get(n))
+            .copied()
+            .unwrap_or(0.0)
+            .clamp(-1.0, 1.0)
+    };
+
+    let mut flux: Vec<u8> = Vec::with_capacity(longueur / 4 + 8192);
+    let bloc = 1 << 16;
+    let mut gauche = Vec::with_capacity(bloc);
+    let mut droite = Vec::with_capacity(bloc);
+    let mut debut = 0;
+    while debut < longueur {
+        let fin = (debut + bloc).min(longueur);
+        gauche.clear();
+        droite.clear();
+        for n in debut..fin {
+            gauche.push(canal(0, n));
+            droite.push(canal(1, n));
+        }
+        flux.reserve(mp3lame_encoder::max_required_buffer_size(gauche.len()));
+        encodeur
+            .encode_to_vec(DualPcm { left: &gauche, right: &droite }, &mut flux)
+            .map_err(|e| anyhow!("encodage MP3 : {e:?}"))?;
+        debut = fin;
+    }
+    // Une trame MP3 complete fait au plus 7200 octets.
+    flux.reserve(7200);
+    encodeur
+        .flush_to_vec::<FlushNoGap>(&mut flux)
+        .map_err(|e| anyhow!("fermeture du MP3 : {e:?}"))?;
+
+    std::fs::write(chemin, &flux)
+        .with_context(|| format!("ecriture de {}", chemin.display()))?;
+    Ok(())
+}
+
 /// Changement de taux d'echantillonnage (interpolation de Catmull-Rom).
 pub fn reechantillonner(audio: &Audio, taux_cible: u32) -> Audio {
     if audio.taux == taux_cible || audio.taux == 0 {

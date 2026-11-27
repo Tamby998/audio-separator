@@ -1,5 +1,5 @@
 // Interface : une fenetre, un fichier a deposer, deux pistes en sortie.
-use crate::moteur::{self, Demande, Progression};
+use crate::moteur::{self, Demande, Format, Progression};
 use crate::taches::Tache;
 use std::path::PathBuf;
 
@@ -48,6 +48,7 @@ impl App {
                 entree,
                 dossier_sortie: self.dossier_sortie.clone(),
                 paroles: self.paroles,
+                format: Format::Mp3,
             },
             move || contexte.request_repaint(),
         ));

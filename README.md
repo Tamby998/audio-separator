@@ -23,15 +23,19 @@ arrive dans `~/Music/hira-masina/<nom de la chanson>/` :
 
 | Fichier | Contenu |
 |---|---|
-| `playback.wav` | la chanson sans la voix |
-| `voix.wav` | la voix seule |
+| `playback.mp3` | la chanson sans la voix |
+| `voix.mp3` | la voix seule |
 | `paroles.txt` | les paroles, une ligne par phrase |
 | `paroles.srt` | les memes paroles horodatees, pour les projeter |
 
-Les paroles sont lues sur `voix.wav` et non sur le melange : c'est ce qui change
+Les paroles sont lues sur la voix isolee et non sur le melange : c'est ce qui change
 tout quand la musique est forte. La langue est reconnue toute seule (francais,
 malgache, anglais...). Decochez *Ecrire aussi les paroles* pour aller dix fois
 plus vite quand seul le playback compte.
+
+Les pistes sortent en MP3 256 kbps : 3,6 Mo par minute et demie de musique au
+lieu de 20 Mo en WAV, pour une difference inaudible sur une sono. `--wav` donne
+la version sans perte quand il faut retoucher dans GarageBand.
 
 Deux modeles sont telecharges au premier usage, puis gardes pour toujours dans
 `~/Library/Application Support/hira-masina/modeles/` : 64 Mo pour la separation,
@@ -40,7 +44,7 @@ Deux modeles sont telecharges au premier usage, puis gardes pour toujours dans
 Egalement utilisable dans le terminal :
 
 ```bash
-./target/release/hira-masina ma-chanson.mp3 [dossier-de-sortie] [--sans-paroles]
+./target/release/hira-masina ma-chanson.mp3 [dossier-de-sortie] [--sans-paroles] [--wav]
 ```
 
 Rien de tout cela n'exige Python : la separation tourne par ONNX Runtime (modele

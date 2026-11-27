@@ -1,5 +1,5 @@
 // Mode terminal : meme moteur que la fenetre, utile pour verifier et pour les lots.
-use crate::moteur::{self, Demande, Progression};
+use crate::moteur::{self, Demande, Format, Progression};
 use anyhow::Result;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -7,7 +7,12 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-pub fn executer(entree: &Path, sortie: Option<&PathBuf>, paroles: bool) -> Result<()> {
+pub fn executer(
+    entree: &Path,
+    sortie: Option<&PathBuf>,
+    paroles: bool,
+    format: Format,
+) -> Result<()> {
     let dossier_sortie = sortie
         .cloned()
         .unwrap_or_else(|| PathBuf::from("sorties"));
@@ -15,6 +20,7 @@ pub fn executer(entree: &Path, sortie: Option<&PathBuf>, paroles: bool) -> Resul
         entree: entree.to_path_buf(),
         dossier_sortie,
         paroles,
+        format,
     };
 
     let depart = Instant::now();
