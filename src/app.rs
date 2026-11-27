@@ -9,6 +9,7 @@ pub struct App {
     fichier: Option<PathBuf>,
     dossier_sortie: PathBuf,
     paroles: bool,
+    soigne: bool,
     tache: Option<Tache>,
     etape: String,
     avancement: f32,
@@ -24,6 +25,7 @@ impl App {
             fichier: None,
             dossier_sortie: dossier_sortie_defaut(),
             paroles: true,
+            soigne: false,
             tache: None,
             etape: String::new(),
             avancement: 0.0,
@@ -49,6 +51,7 @@ impl App {
                 dossier_sortie: self.dossier_sortie.clone(),
                 paroles: self.paroles,
                 format: Format::Mp3,
+                soigne: self.soigne,
             },
             move || contexte.request_repaint(),
         ));
@@ -154,6 +157,10 @@ impl eframe::App for App {
             // Options
             ui.add_enabled_ui(!self.en_cours(), |ui| {
                 ui.checkbox(&mut self.paroles, "Ecrire aussi les paroles (paroles.txt et .srt)");
+                ui.checkbox(
+                    &mut self.soigne,
+                    "Qualite soignee : moins d'artefacts, deux fois plus lent",
+                );
             });
             ui.label(
                 egui::RichText::new(

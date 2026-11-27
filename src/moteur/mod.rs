@@ -42,6 +42,8 @@ pub struct Demande {
     /// Transcrire la voix isolee en texte et en sous-titres.
     pub paroles: bool,
     pub format: Format,
+    /// Separation plus poussee : deux fois plus lente, moins d'artefacts.
+    pub soigne: bool,
 }
 
 /// Rapport partage (Arc) parce que whisper.cpp exige une fermeture de duree de
@@ -87,13 +89,15 @@ pub fn executer(
 
     // 3. Separation.
     rapport(Progression::Etape(format!(
-        "Separation des pistes ({:.0} s de musique)",
-        entree.duree_secondes()
+        "Separation des pistes ({:.0} s de musique){}",
+        entree.duree_secondes(),
+        if demande.soigne { ", qualite soignee" } else { "" }
     )));
     let (playback, voix) = separation::separer(
         &entree,
         fiche,
         &mut reseau,
+        demande.soigne,
         &|fraction| rapport(Progression::Avancement(fraction)),
         &|| interrompu.load(Ordering::Relaxed),
     )?;

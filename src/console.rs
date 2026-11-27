@@ -12,6 +12,7 @@ pub fn executer(
     sortie: Option<&PathBuf>,
     paroles: bool,
     format: Format,
+    soigne: bool,
 ) -> Result<()> {
     let dossier_sortie = sortie
         .cloned()
@@ -21,6 +22,7 @@ pub fn executer(
         dossier_sortie,
         paroles,
         format,
+        soigne,
     };
 
     let depart = Instant::now();

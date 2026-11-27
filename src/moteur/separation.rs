@@ -18,10 +18,17 @@ pub const TAUX_MODELE: u32 = 44_100;
 const RECOUVREMENT: f32 = 0.25;
 
 /// Rend (piste predite par le reseau, piste obtenue par soustraction).
+///
+/// `soigne` active l'astuce de phase inversee : chaque bloc passe deux fois
+/// dans le reseau, une fois tel quel et une fois tous signes inverses, puis on
+/// fait la moyenne. Ce que le reseau produit vraiment change de signe avec
+/// l'entree ; le bruit flou qu'il invente, non. La moyenne garde donc le signal
+/// et efface une partie du bruit. Cout : deux fois le temps de calcul.
 pub fn separer(
     audio: &Audio,
     fiche: &Fiche,
     modele: &mut Modele,
+    soigne: bool,
     avancement: &dyn Fn(f32),
     interrompu: &dyn Fn() -> bool,
 ) -> Result<(Audio, Audio)> {
@@ -88,9 +95,23 @@ pub fn separer(
             }
         }
 
-        // 3. Une passe du reseau.
+        // 3. Une ou deux passes du reseau.
         let forme = [1, 4, fiche.dim_f as i64, fiche.dim_t as i64];
-        let sortie = modele.executer(forme, entree)?;
+        let sortie = if soigne {
+            let inverse: Vec<f32> = entree.iter().map(|v| -v).collect();
+            let droite = modele.executer(forme, entree)?;
+            let gauche = modele.executer(forme, inverse)?;
+            if droite.len() != gauche.len() {
+                return Err(anyhow!("les deux passes du reseau ne concordent pas"));
+            }
+            droite
+                .iter()
+                .zip(gauche.iter())
+                .map(|(d, g)| (d - g) * 0.5)
+                .collect()
+        } else {
+            modele.executer(forme, entree)?
+        };
         if sortie.len() < 4 * fiche.dim_f * fiche.dim_t {
             return Err(anyhow!("sortie du modele de taille inattendue"));
         }
