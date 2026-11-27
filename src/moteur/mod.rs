@@ -1,9 +1,9 @@
 // Enchainement complet : modele -> lecture -> separation -> paroles -> fichiers.
 pub mod modele;
 pub mod onnx;
-mod paroles;
+pub mod paroles;
 mod separation;
-mod stft;
+pub mod stft;
 
 use crate::audio;
 use anyhow::{Context, Result};
@@ -15,6 +15,8 @@ pub enum Progression {
     Etape(String),
     Avancement(f32),
     Termine(Vec<PathBuf>),
+    /// L'utilisateur a demande l'arret : ce n'est pas un echec.
+    Arrete,
     Erreur(String),
 }
 
@@ -41,6 +43,8 @@ pub struct Demande {
     pub dossier_sortie: PathBuf,
     /// Transcrire la voix isolee en texte et en sous-titres.
     pub paroles: bool,
+    /// Langue du chant. Whisper se trompe souvent tout seul.
+    pub langue: paroles::Langue,
     pub format: Format,
     /// Separation plus poussee : deux fois plus lente, moins d'artefacts.
     pub soigne: bool,
@@ -213,6 +217,7 @@ pub fn executer(
         let transcrit = paroles::transcrire(
             &voix,
             &chemin_paroles,
+            demande.langue,
             Arc::new(move |fraction| suivi(Progression::Avancement(fraction))),
             interrompu.clone(),
         )?;
@@ -234,7 +239,7 @@ pub fn executer(
             )));
         } else {
             rapport(Progression::Etape(
-                "Aucune parole reconnue dans cette chanson".into(),
+                "Aucune parole reconnue. Essayez de choisir la langue du chant.".into(),
             ));
         }
     }

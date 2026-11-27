@@ -14,3 +14,8 @@ modeles/*.onnx
 sorties-rust/
 modeles/*.bin
 *.srt
+*.sf2
+*.mid
+*.flac
+*.mp4
+*.aiff

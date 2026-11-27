@@ -1,4 +1,5 @@
 // Mode terminal : meme moteur que la fenetre, utile pour verifier et pour les lots.
+use crate::moteur::paroles::Langue;
 use crate::moteur::{self, Demande, Format, Progression};
 use anyhow::Result;
 use std::io::Write;
@@ -12,6 +13,7 @@ pub fn executer(
     sortie: Option<&PathBuf>,
     paroles: bool,
     format: Format,
+    langue: Langue,
     soigne: bool,
 ) -> Result<()> {
     let dossier_sortie = sortie
@@ -21,6 +23,7 @@ pub fn executer(
         entree: entree.to_path_buf(),
         dossier_sortie,
         paroles,
+        langue,
         format,
         soigne,
     };
@@ -47,6 +50,7 @@ pub fn executer(
                 let _ = std::io::stdout().flush();
             }
         }
+        Progression::Arrete => println!("\nArrete."),
         Progression::Termine(_) | Progression::Erreur(_) => {}
     });
 
