@@ -1,0 +1,25 @@
+[package]
+name = "hira-masina"
+version = "0.1.0"
+edition = "2021"
+description = "Separe les pistes d'une chanson, en sort les paroles et le MIDI. Tout en local."
+
+[dependencies]
+anyhow = "1.0.105"
+dirs = "7.0.0"
+eframe = "0.37.0"
+egui = "0.37.0"
+hound = "3.5.1"
+ort = { version = "=2.0.0-rc.15", features = ["download-binaries"] }
+realfft = "3.5.1"
+rfd = "0.18.0"
+rustfft = "6.4.1"
+symphonia = { version = "0.5.4", features = ["all"] }
+ureq = "3.5.2"
+
+[profile.release]
+opt-level = 3
+# LTO desactive : avec elle, le lieur macOS ne trouve plus
+# ___isPlatformVersionAtLeast (fourni par clang_rt).
+lto = false
+codegen-units = 1

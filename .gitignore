@@ -1,0 +1,14 @@
+.venv/
+.venv-midi/
+entrees/*
+sorties/*
+!entrees/.gitkeep
+!sorties/.gitkeep
+__pycache__/
+*.wav
+*.mp3
+*.m4a
+.DS_Store
+target/
+modeles/*.onnx
+sorties-rust/
